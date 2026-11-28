@@ -11,4 +11,9 @@ public record UsuarioAutenticado(Long id, String correo, NombreRol rol) {
     public boolean esAdministrador() {
         return rol == NombreRol.ADMINISTRADOR;
     }
+
+    // administrador y vendedor pueden ver todos los pedidos
+    public boolean esPersonalTienda() {
+        return rol == NombreRol.ADMINISTRADOR || rol == NombreRol.VENDEDOR;
+    }
 }

@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 @OpenAPIDefinition(info = @Info(
         title = "Sonido Vivo API",
         version = "v1",
-        description = "API REST de la tienda de instrumentos Sonido Vivo: autenticación JWT, usuarios y roles."))
+        description = "API REST de la tienda de instrumentos Sonido Vivo: autenticación JWT, usuarios, catálogo y pedidos."))
 @SecurityScheme(
         name = "bearerAuth",
         type = SecuritySchemeType.HTTP,

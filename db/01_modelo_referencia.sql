@@ -1,9 +1,9 @@
 -- =====================================================================
 -- Sonido Vivo - Modelo de datos (REFERENCIA, PostgreSQL)
--- ESTADO: "rol" y "usuario" están IMPLEMENTADAS. El resto está DISEÑADO y se implementa en la semana 16.
 -- Las tablas las crea Hibernate automáticamente al iniciar el backend
 -- (spring.jpa.hibernate.ddl-auto=update) a partir de las clases del paquete model.
 -- Este archivo muestra el resultado equivalente en SQL para explicar el modelo.
+-- Si prefieren crearlas a mano:  psql -h ENDPOINT_DEL_RDS -U postgres -d sonido_vivo -f db/01_modelo_referencia.sql
 -- =====================================================================
 
 CREATE TABLE IF NOT EXISTS rol (

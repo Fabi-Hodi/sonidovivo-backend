@@ -28,7 +28,7 @@ import java.util.List;
  * configuracion de Spring Security:
  *  API sin sesion de servidor (STATELESS): cada solicitud trae su JWT.
  *  CSRF desactivado porque el token viaja en el header Authorization, no en un cookie.
- *  rutas publicas: login, registro y Swagger. Todo lo demas requiere token.
+ *  rutas publicas: login, registro, Swagger y lectura del catalogo. Todo lo demas requiere token.
  *  los permisos por rol se aplican en cada controlador con @PreAuthorize (gracias a @EnableMethodSecurity).
  */
 @Configuration
@@ -60,6 +60,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
+                        // el catalogo se puede ver sin iniciar sesion
+                        .requestMatchers(HttpMethod.GET, "/api/v1/productos/**", "/api/v1/categorias/**", "/api/v1/marcas/**",
+                                "/api/v1/pedidos/tipos-entrega").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(entryPoint)
