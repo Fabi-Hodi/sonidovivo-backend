@@ -6,6 +6,7 @@ Backend de Sonido Vivo, tienda online de instrumentos musicales. DSY1104 Desarro
 - **Sección:** DSY1104-005D
 - **Frontend:** https://github.com/Fabi-Hodi/sonidoVivoV2
 - **Swagger:** http://52.73.234.170:8080/swagger-ui.html (IP elástica fija)
+- **Swagger:** http://54.221.79.211:8080/swagger-ui.html (IP elástica fija) --Nueva
 - **Diagramas (modelo de datos y flujo de login):** (pegar enlace de Drive)
 
 ## Tecnologías
