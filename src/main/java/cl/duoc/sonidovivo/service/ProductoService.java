@@ -15,6 +15,7 @@ import cl.duoc.sonidovivo.repository.MarcaRepository;
 import cl.duoc.sonidovivo.repository.ProductoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import cl.duoc.sonidovivo.dto.CategoriaRequest;
 
 import java.util.List;
 import java.util.Locale;
@@ -96,6 +97,37 @@ public class ProductoService {
     @Transactional(readOnly = true)
     public List<CategoriaResponse> listarCategorias() {
         return categoriaRepository.findAll().stream().map(CategoriaResponse::desde).toList();
+    }
+
+    @Transactional
+    public CategoriaResponse crearCategoria(CategoriaRequest req) {
+        String nombre = req.nombre().trim();
+        if (categoriaRepository.findByNombreIgnoreCase(nombre).isPresent()) {
+            throw new ConflictoException("Ya existe la categoría " + nombre);
+        }
+        return CategoriaResponse.desde(categoriaRepository.save(new Categoria(nombre)));
+    }
+
+    @Transactional
+    public CategoriaResponse actualizarCategoria(Long id, CategoriaRequest req) {
+        Categoria c = categoriaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Categoría " + id + " no encontrada"));
+        String nombre = req.nombre().trim();
+        categoriaRepository.findByNombreIgnoreCase(nombre)
+                .filter(otra -> !otra.getId().equals(id))
+                .ifPresent(otra -> { throw new ConflictoException("Ya existe la categoría " + nombre); });
+        c.setNombre(nombre);
+        return CategoriaResponse.desde(c);
+    }
+
+    @Transactional
+    public void eliminarCategoria(Long id) {
+        Categoria c = categoriaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Categoría " + id + " no encontrada"));
+        if (productoRepository.existsByCategoria_Id(id)) {
+            throw new ConflictoException("No se puede eliminar: la categoría tiene productos asociados");
+        }
+        categoriaRepository.delete(c);
     }
 
     @Transactional(readOnly = true)

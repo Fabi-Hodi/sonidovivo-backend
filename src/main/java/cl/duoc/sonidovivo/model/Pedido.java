@@ -37,6 +37,9 @@ public class Pedido {
 
     @Column(nullable = false)
     private Integer total;
+    
+    @Column(name = "codigo_seguimiento", length = 30)
+    private String codigoSeguimiento;
 
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DetallePedido> detalles = new ArrayList<>();
@@ -66,6 +69,8 @@ public class Pedido {
     public void setDireccionDespacho(String direccionDespacho) { this.direccionDespacho = direccionDespacho; }
     public Integer getTotal() { return total; }
     public void setTotal(Integer total) { this.total = total; }
+    public String getCodigoSeguimiento() { return codigoSeguimiento; }
+    public void setCodigoSeguimiento(String codigoSeguimiento) { this.codigoSeguimiento = codigoSeguimiento; }
     public List<DetallePedido> getDetalles() { return detalles; }
     public Pago getPago() { return pago; }
 

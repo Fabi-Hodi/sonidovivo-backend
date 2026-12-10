@@ -32,6 +32,33 @@ public class ProductoController {
         return productoService.listarCategorias();
     }
 
+    @PostMapping("/categorias")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Crear categoría", description = "Solo Administrador.")
+    @ApiResponse(responseCode = "409", description = "Nombre duplicado", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public CategoriaResponse crearCategoria(@Valid @RequestBody CategoriaRequest req) {
+        return productoService.crearCategoria(req);
+    }
+
+    @PutMapping("/categorias/{id}")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Modificar categoría", description = "Solo Administrador.")
+    public CategoriaResponse actualizarCategoria(@PathVariable Long id, @Valid @RequestBody CategoriaRequest req) {
+        return productoService.actualizarCategoria(id, req);
+    }
+
+    @DeleteMapping("/categorias/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Eliminar categoría", description = "Solo Administrador. 409 si tiene productos asociados.")
+    public void eliminarCategoria(@PathVariable Long id) {
+        productoService.eliminarCategoria(id);
+    }
+
     @GetMapping("/marcas")
     @Operation(summary = "Listar marcas", description = "Público. Útil para el formulario de Agregar/Editar producto.")
     public List<MarcaResponse> marcas() {

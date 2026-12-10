@@ -13,9 +13,13 @@ import cl.duoc.sonidovivo.repository.TipoEntregaRepository;
 import cl.duoc.sonidovivo.dto.TipoEntregaResponse;
 import cl.duoc.sonidovivo.repository.UsuarioRepository;
 import cl.duoc.sonidovivo.security.UsuarioAutenticado;
+import cl.duoc.sonidovivo.dto.HistorialEstadoResponse;
+import cl.duoc.sonidovivo.repository.HistorialEstadoRepository;
+import java.util.ArrayList;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,12 +48,16 @@ public class PedidoService {
     private final UsuarioRepository usuarioRepository;
     private final TipoEntregaRepository tipoEntregaRepository;
 
+    private final HistorialEstadoRepository historialRepository;
+
     public PedidoService(PedidoRepository pedidoRepository, ProductoRepository productoRepository,
-                         UsuarioRepository usuarioRepository, TipoEntregaRepository tipoEntregaRepository) {
+                         UsuarioRepository usuarioRepository, TipoEntregaRepository tipoEntregaRepository,
+                         HistorialEstadoRepository historialRepository) {
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
         this.usuarioRepository = usuarioRepository;
         this.tipoEntregaRepository = tipoEntregaRepository;
+        this.historialRepository = historialRepository;
     }
 
     @Transactional(readOnly = true)
@@ -116,11 +124,15 @@ public class PedidoService {
         return PedidoResponse.desde(pedidoRepository.save(pedido));
     }
 
-    @Transactional(readOnly = true)
-    public List<PedidoResponse> listar(UsuarioAutenticado yo) {
-        List<Pedido> pedidos = yo.esPersonalTienda()
-                ? pedidoRepository.findAllByOrderByFechaDesc()
-                : pedidoRepository.findByUsuario_IdOrderByFechaDesc(yo.id());
+    public List<PedidoResponse> listar(UsuarioAutenticado yo, Long usuarioId) {
+    List<Pedido> pedidos;
+    if (yo.esPersonalTienda()) {
+        pedidos = usuarioId != null
+                ? pedidoRepository.findByUsuario_IdOrderByFechaDesc(usuarioId)
+                : pedidoRepository.findAllByOrderByFechaDesc();
+        } else {
+            pedidos = pedidoRepository.findByUsuario_IdOrderByFechaDesc(yo.id());
+        }
         return pedidos.stream().map(PedidoResponse::desde).toList();
     }
 
@@ -135,7 +147,7 @@ public class PedidoService {
 
     /** administrador o Vendedor cambian el estado. Si se cancela, el stock vuelve al inventario. */
     @Transactional
-    public PedidoResponse cambiarEstado(Long id, EstadoPedido nuevo) {
+    public PedidoResponse cambiarEstado(Long id, EstadoPedido nuevo, UsuarioAutenticado yo) {
         Pedido pedido = buscar(id);
         EstadoPedido actual = pedido.getEstado();
         if (!TRANSICIONES.get(actual).contains(nuevo)) {
@@ -150,7 +162,13 @@ public class PedidoService {
                 p.setStock(p.getStock() + d.getCantidad());
             }
         }
+        if (nuevo == EstadoPedido.ENVIADO && "DOMICILIO".equals(pedido.getTipoEntrega().getCodigo())
+                && pedido.getCodigoSeguimiento() == null) {
+            pedido.setCodigoSeguimiento(String.format("SV-%d-%06d", pedido.getFecha().getYear(), pedido.getId()));
+        }
         pedido.setEstado(nuevo);
+        String quien = usuarioRepository.findById(yo.id()).map(Usuario::getNombre).orElse(yo.correo());
+        historialRepository.save(new HistorialEstado(pedido, nuevo, quien));
         return PedidoResponse.desde(pedido);
     }
 
@@ -164,7 +182,18 @@ public class PedidoService {
         if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
             throw new ConflictoException("Solo puedes cancelar pedidos en estado PENDIENTE");
         }
-        return cambiarEstado(id, EstadoPedido.CANCELADO);
+        return cambiarEstado(id, EstadoPedido.CANCELADO, yo);
+    }
+
+    @Transactional(readOnly = true)
+    public List<HistorialEstadoResponse> historial(Long id, UsuarioAutenticado yo) {
+        obtener(id, yo); 
+        Pedido pedido = buscar(id);
+        List<HistorialEstadoResponse> lista = new ArrayList<>();
+        lista.add(new HistorialEstadoResponse("PENDIENTE", pedido.getFecha(), pedido.getUsuario().getNombre()));
+        historialRepository.findByPedido_IdOrderByFechaAsc(id)
+                .forEach(h -> lista.add(HistorialEstadoResponse.desde(h)));
+        return lista;
     }
 
     private Pedido buscar(Long id) {

@@ -5,6 +5,7 @@ import cl.duoc.sonidovivo.dto.ErrorResponse;
 import cl.duoc.sonidovivo.dto.PedidoRequest;
 import cl.duoc.sonidovivo.dto.PedidoResponse;
 import cl.duoc.sonidovivo.dto.TipoEntregaResponse;
+import cl.duoc.sonidovivo.dto.HistorialEstadoResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import cl.duoc.sonidovivo.security.UsuarioAutenticado;
 import cl.duoc.sonidovivo.service.PedidoService;
@@ -55,9 +56,11 @@ public class PedidoController {
     }
 
     @GetMapping
-    @Operation(summary = "Listar pedidos", description = "Cliente: solo los suyos. Administrador y Vendedor: todos.")
-    public List<PedidoResponse> listar(@AuthenticationPrincipal UsuarioAutenticado yo) {
-        return pedidoService.listar(yo);
+    @Operation(summary = "Listar pedidos",
+        description = "Cliente: solo los suyos. Administrador y Vendedor: todos, o los de un usuario con ?usuarioId=.")
+    public List<PedidoResponse> listar(@RequestParam(required = false) Long usuarioId,
+    @AuthenticationPrincipal UsuarioAutenticado yo) {
+        return pedidoService.listar(yo, usuarioId);
     }
 
     @GetMapping("/{id}")
@@ -71,8 +74,9 @@ public class PedidoController {
     @PreAuthorize("hasAnyRole('ADMINISTRADOR','VENDEDOR')")
     @Operation(summary = "Cambiar estado", description = "Administrador o Vendedor. PENDIENTE→PAGADO→ENVIADO→ENTREGADO, o CANCELADO (devuelve stock).")
     @ApiResponse(responseCode = "409", description = "Transición de estado no permitida", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public PedidoResponse cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstadoPedidoRequest req) {
-        return pedidoService.cambiarEstado(id, req.estado());
+    public PedidoResponse cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstadoPedidoRequest req,
+        @AuthenticationPrincipal UsuarioAutenticado yo) {
+            return pedidoService.cambiarEstado(id, req.estado(), yo);
     }
 
     @PatchMapping("/{id}/cancelar")
@@ -80,5 +84,12 @@ public class PedidoController {
     @ApiResponse(responseCode = "409", description = "El pedido ya no está PENDIENTE", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public PedidoResponse cancelar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado yo) {
         return pedidoService.cancelarPropio(id, yo);
+    }
+
+    @GetMapping("/{id}/historial")
+    @Operation(summary = "Historial de estados del pedido",
+    description = "Cliente: solo si es suyo (403 si no). Administrador y Vendedor: cualquiera.")
+    public List<HistorialEstadoResponse> historial(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado yo) {
+        return pedidoService.historial(id, yo);
     }
 }
