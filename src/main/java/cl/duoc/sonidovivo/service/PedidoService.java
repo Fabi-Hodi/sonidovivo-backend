@@ -124,6 +124,8 @@ public class PedidoService {
         return PedidoResponse.desde(pedidoRepository.save(pedido));
     }
 
+    
+    @Transactional(readOnly = true)
     public List<PedidoResponse> listar(UsuarioAutenticado yo, Long usuarioId) {
     List<Pedido> pedidos;
     if (yo.esPersonalTienda()) {
