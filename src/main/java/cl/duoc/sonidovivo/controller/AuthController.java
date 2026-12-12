@@ -56,4 +56,12 @@ public class AuthController {
     public UsuarioResponse me(@AuthenticationPrincipal UsuarioAutenticado yo) {
         return usuarioService.obtener(yo.id(), yo);
     }
+    @PostMapping("/refresh")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Renovar token", description = "Con un token vigente entrega uno nuevo con vigencia completa. Si el token venció, hay que iniciar sesión de nuevo.")
+    @ApiResponse(responseCode = "200", description = "Token renovado")
+    @ApiResponse(responseCode = "401", description = "Token vencido, inválido o cuenta desactivada", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public TokenResponse renovar(@AuthenticationPrincipal UsuarioAutenticado yo) {
+        return authService.renovar(yo.id());
+    }
 }

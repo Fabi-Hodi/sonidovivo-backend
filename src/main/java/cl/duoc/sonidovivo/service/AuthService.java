@@ -90,4 +90,12 @@ public class AuthService {
     static String normalizarCorreo(String correo) {
         return correo == null ? null : correo.trim().toLowerCase(Locale.ROOT);
     }
+
+    @Transactional(readOnly = true)
+    public TokenResponse renovar(Long usuarioId) {
+        Usuario u = usuarioRepository.findById(usuarioId)
+                .filter(Usuario::isActivo)
+                .orElseThrow(() -> new BadCredentialsException("Cuenta no disponible"));
+        return new TokenResponse(jwtService.generarToken(u), "Bearer", jwtService.getVigenciaSegundos(), UsuarioResponse.desde(u));
+    }
 }
