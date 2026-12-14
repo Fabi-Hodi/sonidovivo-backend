@@ -1,139 +1,140 @@
 # Sonido Vivo - Backend
 
-Backend de Sonido Vivo, tienda online de instrumentos musicales. DSY1104 Desarrollo Fullstack II.
+API REST del sistema **Sonido Vivo**, tienda en línea de instrumentos musicales, equipos de sonido y accesorios. Proyecto desarrollado para el Examen Final Transversal (EFT) de la asignatura **DSY1104 Desarrollo Fullstack II** (Caso asignado: *Forma B – Tienda Sonido Vivo*).
 
 - **Integrantes:** Fabián Muñoz, Jonathan Pozo
 - **Sección:** DSY1104-005D
-- **Frontend:** https://github.com/Fabi-Hodi/sonidoVivoV2
-- **Swagger:** http://52.73.234.170:8080/swagger-ui.html (IP elástica fija)
-- **Swagger:** http://54.221.79.211:8080/swagger-ui.html (IP elástica fija) --Nueva
-- **Diagramas (modelo de datos y flujo de login):** (pegar enlace de Drive)
+- **Repositorio Frontend:** https://github.com/Fabi-Hodi/sonidoVivoV2.git
+- **Documentación viva de la API (Swagger UI):** http://54.221.79.211:8080/swagger-ui.html
+- **Carpeta de documentación (Google Drive):** 
 
 ## Tecnologías
 
-- Java 21 y Spring Boot 3.5 (generado con Spring Initializr)
-- Spring Security + JWT
-- PostgreSQL en Amazon RDS, con Spring Data JPA
-- Swagger para documentar y probar la API
-- EC2 con Ubuntu 24.04
+- **Java 21** y **Spring Boot 3.5**
+- **Spring Security + JWT (HS256)** con renovación periódica y control de acceso por roles
+- **PostgreSQL 17 en Amazon RDS** con Spring Data JPA
+- **Springdoc OpenAPI / Swagger UI** para documentación interactiva y pruebas de contratos
+- **AWS EC2 (Ubuntu 24.04)** con IP elástica fija
 
-La base está en RDS para que los datos no dependan del servidor: si se reinicia o se cambia la EC2, los datos siguen ahí. La base no tiene acceso público; solo la EC2 se conecta a ella.
+La base de datos está alojada en Amazon RDS de forma privada (sin acceso público; solo acepta conexiones desde la instancia EC2 del backend) para asegurar la persistencia independiente del servidor de aplicaciones.
 
-## Base de datos
+## Modelo de Base de Datos
 
-Tablas:
+Tablas principales del sistema:
 
-- `rol`: Administrador, Vendedor y Cliente.
-- `usuario`: nombre, correo (único), contraseña como hash, fecha de nacimiento, dirección, estado activo y su rol.
-- `categoria` y `marca`: para clasificar los productos.
-- `producto`: código (único), nombre, marca, modelo, descripción, precio, stock, imagen, categoría y estado activo.
-- `tipo_entrega`: retiro en tienda o despacho a domicilio.
-- `pedido`: usuario, fecha, estado, tipo de entrega, dirección de despacho y total.
-- `detalle_pedido`: cada producto del pedido con su cantidad, precio unitario y subtotal.
-- `pago`: pago simulado de cada pedido (últimos 4 dígitos, monto y estado).
+- `rol`: `ADMINISTRADOR`, `VENDEDOR` y `CLIENTE`.
+- `usuario`: nombre, correo (único), contraseña encriptada con BCrypt, fecha de nacimiento, dirección, estado activo y rol asignado.
+- `categoria` y `marca`: clasificación y catálogo maestro de instrumentos.
+- `producto`: código único (ej. `GA001`), nombre, marca, modelo, descripción, precio, stock, imagen, categoría y estado activo.
+- `tipo_entrega`: `RETIRO` (retiro en tienda) o `DOMICILIO` (despacho a domicilio).
+- `pedido`: cliente, fecha, estado (`PENDIENTE`, `PAGADO`, `ENVIADO`, `ENTREGADO`, `CANCELADO`), tipo de entrega, dirección de despacho, código de seguimiento (`SV-AAAA-NNNNNN`) y total.
+- `detalle_pedido`: productos asociados a cada orden con cantidad, precio unitario y subtotal.
+- `pago`: registro simulado de cobro (últimos 4 dígitos de tarjeta, monto, estado y fecha).
+- `historial_estado`: auditoría de cada transición de estado de un pedido con fecha y usuario responsable.
 
-Cada usuario tiene un rol. Al eliminar un usuario o un producto se desactiva en vez de borrarse. Al iniciar por primera vez se cargan el catálogo (`src/main/resources/data/productos.json`) y los tipos de entrega. El SQL está en `db/01_modelo_referencia.sql`.
+Al eliminar un usuario o un producto se aplica **eliminación lógica** (`activo = false`) para conservar la integridad referencial de los pedidos históricos. Al arrancar por primera vez, `DataInitializer` carga los roles, tipos de entrega, cuentas de demostración y el catálogo inicial (`src/main/resources/data/productos.json` con 51 productos en 10 categorías). El script SQL de referencia se encuentra en `db/01_modelo_referencia.sql`.
 
-**Regla de negocio:** un pedido no puede superar el stock disponible. Si se pide más de lo que hay, la API responde 409 y no se guarda nada. Al crear el pedido se descuenta el stock, y si se cancela, el stock vuelve.
+**Reglas de negocio principales:**
+- Un pedido no puede superar el stock disponible: el servidor bloquea los registros en transacción, valida disponibilidad y responde `409 Conflict` si falta inventario. Al confirmar la compra se descuenta el stock, y al cancelar se restituye automáticamente.
+- No se permite eliminar una categoría que tenga productos asociados (`409 Conflict`).
+- Al marcar un pedido con despacho a domicilio como `ENVIADO`, el servidor genera automáticamente un código de seguimiento único con formato `SV-AAAA-NNNNNN`.
 
-## Estructura
+## Estructura del Proyecto
 
-```
+```text
 src/main/java/cl/duoc/sonidovivo/
-├── controller   endpoints
-├── service      lógica
-├── repository   acceso a la base de datos
-├── model        tablas
-├── dto          datos de entrada y salida
-├── security     JWT y errores 401/403
-├── config       seguridad, Swagger y datos iniciales
-└── exception    manejo de errores
+├── config/       Configuración de Spring Security, CORS, OpenAPI/Swagger y carga inicial (DataInitializer)
+├── controller/   Controladores REST (/auth, /usuarios, /productos, /categorias, /marcas, /pedidos, /reportes)
+├── dto/          Objetos de transferencia de datos (Request/Response) y validaciones Jakarta
+├── exception/    Manejo global de excepciones (GlobalExceptionHandler) con respuestas JSON uniformes
+├── model/        Entidades JPA mapeadas a PostgreSQL
+├── repository/   Interfaces Spring Data JPA con consultas personalizadas
+├── security/     Filtro JWT, generación/validación de tokens y control de intentos fallidos
+└── service/      Lógica de negocio transaccional y reglas del dominio
 ```
 
-## Endpoints
+## Endpoints de la API (`/api/v1`)
 
-| Método | Ruta | Permiso | Pantalla |
-|---|---|---|---|
-| POST | `/api/v1/auth/register` | Público | Crear cuenta |
-| POST | `/api/v1/auth/login` | Público | Login |
-| GET | `/api/v1/auth/me` | Con sesión | Perfil |
-| GET | `/api/v1/usuarios` | Administrador | Administrar usuarios |
-| GET | `/api/v1/usuarios/{id}` | Administrador o el mismo usuario | Perfil |
-| POST | `/api/v1/usuarios` | Administrador | Administrar usuarios |
-| PUT | `/api/v1/usuarios/{id}` | Administrador o el mismo usuario | Perfil |
-| PATCH | `/api/v1/usuarios/{id}/rol` | Administrador | Administrar usuarios |
-| DELETE | `/api/v1/usuarios/{id}` | Administrador | Administrar usuarios |
-| PATCH | `/api/v1/usuarios/{id}/reactivar` | Administrador | Administrar usuarios |
-| GET | `/api/v1/categorias` | Público | Inicio, Catálogo |
-| GET | `/api/v1/marcas` | Público | Agregar y editar producto |
-| GET | `/api/v1/productos` (filtro `?categoriaId=`) | Público | Catálogo |
-| GET | `/api/v1/productos/{id}` | Público | Detalles |
-| GET | `/api/v1/productos/codigo/{codigo}` | Público | Detalles |
-| POST | `/api/v1/productos` | Administrador | Agregar producto |
-| PUT | `/api/v1/productos/{id}` | Administrador | Editar producto |
-| PATCH | `/api/v1/productos/{id}/stock` | Administrador o Vendedor | Editar producto |
-| DELETE | `/api/v1/productos/{id}` | Administrador | Catálogo |
-| GET | `/api/v1/pedidos/tipos-entrega` | Público | Pago |
-| POST | `/api/v1/pedidos` | Con sesión | Pago |
-| GET | `/api/v1/pedidos` | Con sesión (cliente: solo los suyos) | Mis pedidos |
-| GET | `/api/v1/pedidos/{id}` | Dueño, Administrador o Vendedor | Detalle del pedido |
-| PATCH | `/api/v1/pedidos/{id}/estado` | Administrador o Vendedor | Gestión de pedidos |
-| PATCH | `/api/v1/pedidos/{id}/cancelar` | Dueño (solo si está PENDIENTE) | Mis pedidos |
+| Método | Ruta | Permiso | Módulo / Pantalla |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/register` | Público | Crear cuenta |
+| `POST` | `/api/v1/auth/login` | Público | Iniciar sesión |
+| `POST` | `/api/v1/auth/refresh` | Con sesión | Renovación automática de JWT |
+| `GET` | `/api/v1/auth/me` | Con sesión | Verificación de sesión / Perfil |
+| `GET` | `/api/v1/usuarios` | Administrador | Administración de usuarios |
+| `GET` | `/api/v1/usuarios/{id}` | Administrador o mismo usuario | Mi Perfil |
+| `POST` | `/api/v1/usuarios` | Administrador | Crear usuario con rol |
+| `PUT` | `/api/v1/usuarios/{id}` | Administrador o mismo usuario | Editar usuario / Mi Perfil |
+| `PATCH` | `/api/v1/usuarios/{id}/rol` | Administrador | Cambiar rol de usuario |
+| `DELETE` | `/api/v1/usuarios/{id}` | Administrador | Desactivar usuario |
+| `PATCH` | `/api/v1/usuarios/{id}/reactivar` | Administrador | Reactivar usuario |
+| `GET` | `/api/v1/categorias` | Público | Inicio, Catálogo, Panel |
+| `POST` | `/api/v1/categorias` | Administrador | Panel (Gestión de categorías) |
+| `PUT` | `/api/v1/categorias/{id}` | Administrador | Panel (Gestión de categorías) |
+| `DELETE` | `/api/v1/categorias/{id}` | Administrador | Panel (Gestión de categorías) |
+| `GET` | `/api/v1/marcas` | Público | Agregar y editar producto |
+| `GET` | `/api/v1/productos` (`?categoriaId=`) | Público | Inicio (Destacados) y Catálogo |
+| `GET` | `/api/v1/productos/{id}` | Público | Detalle de producto |
+| `GET` | `/api/v1/productos/codigo/{codigo}` | Público | Detalle de producto |
+| `POST` | `/api/v1/productos` | Administrador | Agregar producto |
+| `PUT` | `/api/v1/productos/{id}` | Administrador | Editar producto |
+| `PATCH` | `/api/v1/productos/{id}/stock` | Administrador o Vendedor | Reposición de stock |
+| `DELETE` | `/api/v1/productos/{id}` | Administrador | Eliminar producto (lógico) |
+| `GET` | `/api/v1/pedidos/tipos-entrega` | Público | Checkout / Pago |
+| `POST` | `/api/v1/pedidos` | Con sesión | Confirmar compra |
+| `GET` | `/api/v1/pedidos` (`?cliente=`) | Con sesión (Cliente: solo suyos) | Mis pedidos / Gestión pedidos |
+| `GET` | `/api/v1/pedidos/{id}` | Dueño, Administrador o Vendedor | Detalle y Comprobante |
+| `GET` | `/api/v1/pedidos/{id}/historial` | Dueño, Administrador o Vendedor | Historial de cambios de estado |
+| `PATCH` | `/api/v1/pedidos/{id}/estado` | Administrador o Vendedor | Actualizar estado de pedido |
+| `PATCH` | `/api/v1/pedidos/{id}/cancelar` | Dueño (solo si está `PENDIENTE`) | Cancelar pedido |
+| `GET` | `/api/v1/reportes/stock-critico` | Administrador o Vendedor | Panel (Stock crítico) |
+| `GET` | `/api/v1/reportes/ventas` | Administrador | Panel (Resumen de ventas) |
 
-Para probar en Swagger: hacer login, copiar el `accessToken`, presionar **Authorize** y pegarlo. En `postman/` hay una colección con las pruebas.
+**Pruebas en Swagger:** Abrir http://54.221.79.211:8080/swagger-ui.html, ejecutar `POST /api/v1/auth/login`, copiar el `accessToken` devuelto, presionar el botón **Authorize** en la parte superior derecha y pegarlo. También se incluye una colección de pruebas en `postman/SonidoVivo.postman_collection.json`.
 
 ## Seguridad
 
-- **Contraseñas:** se guardan con BCrypt, que es lento a propósito y agrega una sal distinta a cada contraseña. Es lo que recomienda OWASP.
-- **Login:** si los datos están mal, siempre responde "Correo o contraseña incorrectos". Después de 5 intentos fallidos, el correo se bloquea 5 minutos.
-- **JWT:** lo genera el backend al hacer login, firmado con una clave que está en el servidor (no en el código). Dura 60 minutos. En cada petición se revisa que sea válido y que la cuenta siga activa.
-- **Permisos:** el registro siempre crea clientes. Solo el Administrador lista usuarios, cambia roles y desactiva cuentas. Un cliente solo puede ver y editar su propia cuenta, y solo ve sus propios pedidos. Solo el Administrador crea, edita y elimina productos; Administrador y Vendedor cambian el estado de los pedidos.
-- **Errores:** 401 si no hay sesión o el token no es válido; 403 si no tiene permiso.
+- **Contraseñas:** Almacenadas mediante hash **BCrypt** con factor de costo 12. Ningún endpoint devuelve contraseñas ni hashes.
+- **Protección contra fuerza bruta:** Ante credenciales inválidas responde con mensaje genérico `401 Unauthorized`. Tras 5 intentos fallidos consecutivos, bloquea el correo por 5 minutos (`429 Too Many Requests`).
+- **Tokens JWT:** Firmados con algoritmo HS256 mediante clave secreta configurada por variable de entorno. Tienen vigencia de 60 minutos y se renuevan automáticamente cada 30 minutos mediante `/auth/refresh`.
+- **Control de acceso por rol:** Validado en el servidor en cada petición (`@PreAuthorize`), restringiendo recursos ajenos con `403 Forbidden` (por ejemplo, consulta de comprobantes de otro cliente).
 
-## Cómo ejecutarlo
+## Cómo ejecutar el proyecto
 
-En la EC2:
+### Requisitos previos
+- Java 21 (JDK)
+- PostgreSQL 17 (local o instancia Amazon RDS)
+
+### Ejecución en servidor (EC2) o entorno local
 
 ```bash
-git clone https://github.com/Fabi-Hodi/sonidovivo-backend.git
+git clone [https://github.com/Fabi-Hodi/sonidovivo-backend.git](https://github.com/Fabi-Hodi/sonidovivo-backend.git)
 cd sonidovivo-backend
-cp .env.example .env      # completar con los datos del RDS
+cp .env.example .env      # Configurar credenciales de PostgreSQL, JWT_SECRET, CORS_ORIGINS y DEMO_PASSWORD
 ./mvnw clean package -DskipTests
 set -a; source .env; set +a
 java -jar target/sonidovivo-backend-0.1.0.jar
 ```
 
-El `.env` tiene las claves y no se sube a GitHub. Al iniciar se crean las tablas y estas cuentas de prueba (contraseña: la de `DEMO_PASSWORD`):
+> **Nota:** El archivo `.env` contiene secretos y está excluido del repositorio mediante `.gitignore`.
 
-- `fabian@sonidovivo.cl` y `jonathan@sonidovivo.cl`: Administrador
-- `vendedor@sonidovivo.cl`: Vendedor
-- `cliente@sonidovivo.cl`: Cliente
+### Cuentas de demostración contraseña: Demo2026!
+- **Administradores:** `fabian@sonidovivo.cl` / `jonathan@sonidovivo.cl`
+- **Vendedor:** `vendedor@sonidovivo.cl`
+- **Cliente:** `cliente@sonidovivo.cl`
 
-## Fuentes
-
-- OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
-- Spring Security: https://docs.spring.io/spring-security/reference/
-- JWT (RFC 7519): https://datatracker.ietf.org/doc/html/rfc7519
-
-
-## Estado
+## Estado de Implementación (Cierre EFT)
 
 | Funcionalidad | Diseñado | Implementado | Probado |
-|---|---|---|---|
-| Tabla de usuarios en PostgreSQL (RDS) | Sí | Sí | Sí (18-11-2026) |
-| Inicio de sesión con JWT | Sí | Sí | Sí (18-11-2026) |
-| Registro con rol Cliente asignado por el servidor | Sí | Sí | Sí (18-11-2026) |
-| Listar usuarios (solo Administrador) | Sí | Sí | Sí (18-11-2026) |
-| Modificar usuario | Sí | Sí | Sí (18-11-2026) |
-| Eliminar (desactivar) usuario | Sí | Sí | Sí (18-11-2026) |
-| Swagger de usuarios y autenticación | Sí | Sí | Sí (18-11-2026) |
-| Validación de datos en el servidor (400) | Sí | Sí | Sí (20-11-2026) |
-| Cambio de rol solo por el Administrador | Sí | Sí | Sí (20-11-2026) |
-| 401 sin token o con token alterado | Sí | Sí | Sí (20-11-2026) |
-| 401 con token vencido | Sí | Sí | No |
-| 403 por rol insuficiente o cuenta de otro usuario | Sí | Sí | Sí (20-11-2026) |
-| Login y registro desde el frontend | Sí | Sí | Sí (21-11-2026) |
-| Gestión de usuarios desde el frontend | Sí | Sí | Sí (28-11-2026) |
-| Catálogo (productos, categorías y marcas) | Sí | Sí | Sí (28-11-2026) |
-| Pedidos con regla de stock (409) | Sí | Sí | Sí (28-11-2026) |
-| Cambio de estado de pedidos (Administrador y Vendedor) | Sí | Sí | Sí (28-11-2026) |
+| :--- | :---: | :---: | :---: |
+| Modelo relacional en PostgreSQL (RDS) y carga inicial | Sí | Sí | Sí |
+| Autenticación JWT, bloqueo por intentos y `/auth/refresh` | Sí | Sí | Sí |
+| Gestión de usuarios, cambio de roles y eliminación lógica | Sí | Sí | Sí |
+| Gestión de perfil propio (`GET/PUT /usuarios/{id}`) | Sí | Sí | Sí |
+| Catálogo de productos, destacados y reposición de stock | Sí | Sí | Sí |
+| CRUD completo de categorías con validación de integridad (`409`) | Sí | Sí | Sí |
+| Flujo de pedidos, control de stock (`409`) y comprobante seguro (`403`) | Sí | Sí | Sí |
+| Historial de estados y código de seguimiento (`SV-AAAA-NNNNNN`) | Sí | Sí | Sí |
+| Filtro de pedidos por nombre de cliente (`?cliente=`) | Sí | Sí | Sí |
+| Reportes de stock crítico y ventas por período | Sí | Sí | Sí |
+| Documentación OpenAPI / Swagger UI actualizada | Sí | Sí | Sí |
