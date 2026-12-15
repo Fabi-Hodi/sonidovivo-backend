@@ -11,7 +11,7 @@ API REST del sistema **Sonido Vivo**, tienda en línea de instrumentos musicales
 ## Tecnologías
 
 - **Java 21** y **Spring Boot 3.5**
-- **Spring Security + JWT (HS256)** con renovación periódica y control de acceso por roles
+- **Spring Security + JWT (HS256)** con verificación de sesión activa y control de acceso por roles
 - **PostgreSQL 17 en Amazon RDS** con Spring Data JPA
 - **Springdoc OpenAPI / Swagger UI** para documentación interactiva y pruebas de contratos
 - **AWS EC2 (Ubuntu 24.04)** con IP elástica fija
@@ -59,7 +59,6 @@ src/main/java/cl/duoc/sonidovivo/
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/auth/register` | Público | Crear cuenta |
 | `POST` | `/api/v1/auth/login` | Público | Iniciar sesión |
-| `POST` | `/api/v1/auth/refresh` | Con sesión | Renovación automática de JWT |
 | `GET` | `/api/v1/auth/me` | Con sesión | Verificación de sesión / Perfil |
 | `GET` | `/api/v1/usuarios` | Administrador | Administración de usuarios |
 | `GET` | `/api/v1/usuarios/{id}` | Administrador o mismo usuario | Mi Perfil |
@@ -96,7 +95,7 @@ src/main/java/cl/duoc/sonidovivo/
 
 - **Contraseñas:** Almacenadas mediante hash **BCrypt** con factor de costo 12. Ningún endpoint devuelve contraseñas ni hashes.
 - **Protección contra fuerza bruta:** Ante credenciales inválidas responde con mensaje genérico `401 Unauthorized`. Tras 5 intentos fallidos consecutivos, bloquea el correo por 5 minutos (`429 Too Many Requests`).
-- **Tokens JWT:** Firmados con algoritmo HS256 mediante clave secreta configurada por variable de entorno. Tienen vigencia de 60 minutos y se renuevan automáticamente cada 30 minutos mediante `/auth/refresh`.
+- **Tokens JWT:** Firmados con algoritmo HS256 mediante clave secreta configurada por variable de entorno. Tienen vigencia de 60 minutos y validación de sesión activa mediante /auth/me.
 - **Control de acceso por rol:** Validado en el servidor en cada petición (`@PreAuthorize`), restringiendo recursos ajenos con `403 Forbidden` (por ejemplo, consulta de comprobantes de otro cliente).
 
 ## Cómo ejecutar el proyecto
@@ -128,7 +127,7 @@ java -jar target/sonidovivo-backend-0.1.0.jar
 | Funcionalidad | Diseñado | Implementado | Probado |
 | :--- | :---: | :---: | :---: |
 | Modelo relacional en PostgreSQL (RDS) y carga inicial | Sí | Sí | Sí |
-| Autenticación JWT, bloqueo por intentos y `/auth/refresh` | Sí | Sí | Sí |
+| Autenticación JWT, bloqueo por intentos y verificación de sesión (/auth/me) | Sí | Sí | Sí |
 | Gestión de usuarios, cambio de roles y eliminación lógica | Sí | Sí | Sí |
 | Gestión de perfil propio (`GET/PUT /usuarios/{id}`) | Sí | Sí | Sí |
 | Catálogo de productos, destacados y reposición de stock | Sí | Sí | Sí |
