@@ -6,7 +6,7 @@ API REST del sistema **Sonido Vivo**, tienda en línea de instrumentos musicales
 - **Sección:** DSY1104-005D
 - **Repositorio Frontend:** https://github.com/Fabi-Hodi/sonidoVivoV2.git
 - **Documentación viva de la API (Swagger UI):** http://54.221.79.211:8080/swagger-ui.html
-- **Carpeta de documentación (Google Drive):** 
+- **Carpeta de documentación (Google Drive):** https://drive.google.com/drive/folders/1gL8JkDSC4nntez4499rk_rxLSkQ68Z7X?usp=sharing
 
 ## Tecnologías
 
