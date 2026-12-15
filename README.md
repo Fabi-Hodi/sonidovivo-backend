@@ -81,7 +81,7 @@ src/main/java/cl/duoc/sonidovivo/
 | `DELETE` | `/api/v1/productos/{id}` | Administrador | Eliminar producto (lógico) |
 | `GET` | `/api/v1/pedidos/tipos-entrega` | Público | Checkout / Pago |
 | `POST` | `/api/v1/pedidos` | Con sesión | Confirmar compra |
-| `GET` | `/api/v1/pedidos` (`?cliente=`) | Con sesión (Cliente: solo suyos) | Mis pedidos / Gestión pedidos |
+| `GET` | `/api/v1/pedidos` (`?usuarioId=`) | Con sesión (Cliente: solo suyos) | Mis pedidos / Gestión pedidos |
 | `GET` | `/api/v1/pedidos/{id}` | Dueño, Administrador o Vendedor | Detalle y Comprobante |
 | `GET` | `/api/v1/pedidos/{id}/historial` | Dueño, Administrador o Vendedor | Historial de cambios de estado |
 | `PATCH` | `/api/v1/pedidos/{id}/estado` | Administrador o Vendedor | Actualizar estado de pedido |
@@ -107,7 +107,7 @@ src/main/java/cl/duoc/sonidovivo/
 ### Ejecución en servidor (EC2) o entorno local
 
 ```bash
-git clone [https://github.com/Fabi-Hodi/sonidovivo-backend.git](https://github.com/Fabi-Hodi/sonidovivo-backend.git)
+git clone https://github.com/Fabi-Hodi/sonidovivo-backend.git
 cd sonidovivo-backend
 cp .env.example .env      # Configurar credenciales de PostgreSQL, JWT_SECRET, CORS_ORIGINS y DEMO_PASSWORD
 ./mvnw clean package -DskipTests
@@ -134,6 +134,6 @@ java -jar target/sonidovivo-backend-0.1.0.jar
 | CRUD completo de categorías con validación de integridad (`409`) | Sí | Sí | Sí |
 | Flujo de pedidos, control de stock (`409`) y comprobante seguro (`403`) | Sí | Sí | Sí |
 | Historial de estados y código de seguimiento (`SV-AAAA-NNNNNN`) | Sí | Sí | Sí |
-| Filtro de pedidos por nombre de cliente (`?cliente=`) | Sí | Sí | Sí |
+| Filtro de pedidos por usuario (`?usuarioId=`) | Sí | Sí | Sí |
 | Reportes de stock crítico y ventas por período | Sí | Sí | Sí |
 | Documentación OpenAPI / Swagger UI actualizada | Sí | Sí | Sí |
